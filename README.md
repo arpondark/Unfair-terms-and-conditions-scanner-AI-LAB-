@@ -10,7 +10,7 @@ This university AI Lab project fine-tunes Qwen3-1.7B to classify terms-and-condi
 
 ## Try the model locally
 
-The Python script downloads the model from Hugging Face the first time it runs, caches it locally, and then prompts you for sentences repeatedly.
+The Python script downloads the model from Hugging Face the first time it runs, caches it locally, and can scan a complete terms-and-conditions document one sentence at a time.
 
 1. Install Python 3.10 or newer.
 2. In a terminal in this repository, install the dependencies:
@@ -25,21 +25,28 @@ The Python script downloads the model from Hugging Face the first time it runs, 
    python chat_with_model.py
    ```
 
-4. Paste one sentence at each `Sentence>` prompt. Type `quit` or `exit` to stop.
+4. At the `Terms>` prompt, paste or type the full terms-and-conditions text. You can include multiple lines and blank lines.
+5. When you have pasted all the text, type `END` on its own line and press Enter. Do not include `END` as part of the terms.
+6. Wait while the model checks each sentence. It prints a numbered `FAIR`, `UNFAIR`, or `UNCLEAR` result for each sentence, includes the clause type for unfair results, and then shows the totals.
+7. To scan another document, paste it at the next `Terms>` prompt. Type `quit` or `exit` there when you want to close the chat.
 
 Example:
 
 ```text
-Sentence> We may change these terms at any time without telling you.
-Answer> unfair: unilateral change
+Terms> We may change these terms at any time without telling you.
+... You can contact our support team by email.
+... END
 
-Sentence> You can contact our support team by email.
-Answer> fair
+1. UNFAIR - We may change these terms at any time without telling you.
+   Clause type: unilateral change
+2. FAIR - You can contact our support team by email.
+
+Summary: 2 sentences | 1 fair | 1 potentially unfair | 0 unclear
 ```
 
 The first run needs an internet connection and several gigabytes of free storage and memory. `transformers` stores the downloaded model in the Hugging Face cache. It can run on CPU, but inference may be slow; when available, `device_map="auto"` uses compatible GPU hardware automatically. If PyTorch installation fails for your hardware, use the install command recommended by the [PyTorch installation selector](https://pytorch.org/get-started/locally/).
 
-The script uses the same Qwen chat prompt and 200-token sentence limit as the notebook's evaluation. It is specialized for one-sentence fair/unfair clause classification; it is not a general-purpose conversational assistant.
+The script uses the same sentence-splitting approach, Qwen chat prompt, and 200-token sentence limit as the notebook. Sentence splitting uses punctuation (`.`, `!`, and `?`), so abbreviations or unusual formatting can affect where sentences are divided. The model is specialized for fair/unfair clause classification; it is not a general-purpose conversational assistant.
 
 ## What it detects
 
