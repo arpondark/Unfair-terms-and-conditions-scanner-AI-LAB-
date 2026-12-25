@@ -1,90 +1,105 @@
 # Unfair Terms and Conditions Scanner
 
-Most people press "I agree" without reading the rules, and unfair rules can be hidden inside. This project trains a small language model, [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B), to read each sentence of a terms and conditions text and say whether it is **fair** or **unfair** to the user. If it is unfair, the model also names the kind of unfair rule.
+This university AI Lab project fine-tunes Qwen3-1.7B to classify terms-and-conditions sentences as **fair** or **unfair**. When it detects a potentially unfair sentence, it also predicts the type of clause.
 
-It is a university AI Lab project. Everything is in one Kaggle notebook: [unfair_terms_scanner_kaggle.ipynb](unfair_terms_scanner_kaggle.ipynb).
+- **Model:** [drac007/unfair-tos-qwen3-1.7b](https://huggingface.co/drac007/unfair-tos-qwen3-1.7b)
+- **Training and demo notebook:** [ai-lab-project.ipynb](ai-lab-project.ipynb)
+- **Copy-and-run terminal chat:** [chat_with_model.py](chat_with_model.py)
 
-> This tool gives a warning, not legal advice. It can be wrong.
+> The scanner is an educational warning tool, not legal advice. Its predictions can be wrong.
 
-## What it looks for
+## Try the model locally
 
-| Kind | What it means |
+The Python script downloads the model from Hugging Face the first time it runs, caches it locally, and then prompts you for sentences repeatedly.
+
+1. Install Python 3.10 or newer.
+2. In a terminal in this repository, install the dependencies:
+
+   ```bash
+   python -m pip install torch "transformers>=4.51" accelerate
+   ```
+
+3. Start the chat:
+
+   ```bash
+   python chat_with_model.py
+   ```
+
+4. Paste one sentence at each `Sentence>` prompt. Type `quit` or `exit` to stop.
+
+Example:
+
+```text
+Sentence> We may change these terms at any time without telling you.
+Answer> unfair: unilateral change
+
+Sentence> You can contact our support team by email.
+Answer> fair
+```
+
+The first run needs an internet connection and several gigabytes of free storage and memory. `transformers` stores the downloaded model in the Hugging Face cache. It can run on CPU, but inference may be slow; when available, `device_map="auto"` uses compatible GPU hardware automatically. If PyTorch installation fails for your hardware, use the install command recommended by the [PyTorch installation selector](https://pytorch.org/get-started/locally/).
+
+The script uses the same Qwen chat prompt and 200-token sentence limit as the notebook's evaluation. It is specialized for one-sentence fair/unfair clause classification; it is not a general-purpose conversational assistant.
+
+## What it detects
+
+The model predicts whether a sentence may involve one of these eight clause types:
+
+| Clause type | What it means |
 |---|---|
-| Limitation of liability | The company says it is not responsible if something goes wrong |
-| Unilateral termination | The company can close your account or stop the service by its own choice |
-| Unilateral change | The company can change the rules by its own choice |
-| Content removal | The company can delete your content by its own choice |
-| Contract by using | You agree to the rules just by using the service |
-| Choice of law | The company chooses which country's law is used |
-| Jurisdiction | The company chooses which court you must go to |
-| Arbitration | You may have to use a private process instead of a normal court |
+| Limitation of liability | The company limits its responsibility if something goes wrong |
+| Unilateral termination | The company can close an account or stop a service |
+| Unilateral change | The company can change the terms |
+| Content removal | The company can remove user content |
+| Contract by using | Using the service is treated as agreement to its terms |
+| Choice of law | The terms choose which country's law applies |
+| Jurisdiction | The terms choose which court handles a dispute |
+| Arbitration | A dispute may have to use private arbitration instead of court |
 
-## How it works
+## How the project works
 
-1. **Load and clean the data.** Sentences that also appear in the test set are removed from the training and validation data, so the model cannot just remember the answers.
-2. **Test the model before training**, and compare it with a baseline that always says "fair".
-3. **Train with LoRA** for 2 epochs. The epoch with the best validation F1-score is kept.
-4. **Test again after training** on the same test set, and look at the mistakes.
-5. **Upload the model** to Hugging Face.
-6. **Convert it to GGUF** (Q8_0 and Q4_K_M), so it can run on a normal computer without a GPU.
-7. **Run the scanner** on any text, with Python or llama.cpp.
+The notebook loads and cleans the data, evaluates the base model, fine-tunes it with LoRA, evaluates it again on the held-out test split, and exports the trained model. It also creates Q8_0 and Q4_K_M GGUF versions and demonstrates inference with `llama-cpp-python` and `llama.cpp`.
 
-The main score is F1, not accuracy. Most sentences are fair, so a model that always says "fair" gets high accuracy but finds no unfair rules.
+The notebook compares the trained model against a baseline that always predicts “fair.” F1 is important alongside accuracy because most dataset examples are fair; accuracy alone can hide a model that misses every unfair clause.
 
-## Run it on Kaggle
+### Dataset
 
-1. Import `unfair_terms_scanner_kaggle.ipynb` into Kaggle.
-2. In the notebook settings, set **Accelerator** to **GPU T4 x2** and turn **Internet** on.
-3. Make a Hugging Face access token with **Write** permission. In Kaggle, open **Add-ons → Secrets**, save it as `HF_TOKEN`, and turn it on for this notebook. Never paste the token into the notebook itself.
-4. Optional: set `QUICK_TEST = True` in Step 2 to check quickly that every step works. The scores from a quick test mean nothing, so set it back to `False` for the real run.
+The notebook downloads the `unfair_tos` configuration of [UNFAIR-ToS in LexGLUE](https://huggingface.co/datasets/coastalcph/lex_glue); the dataset is not stored in this repository. It contains sentences from online service terms annotated for unfair-clause types. The notebook removes text shared with the test split from training/validation data to reduce sentence memorization.
+
+### Published test results
+
+The Hugging Face model card reports these scores on 1,607 test sentences:
+
+| Model | Accuracy | Precision | Recall | F1-score |
+|---|---:|---:|---:|---:|
+| Always predict fair | 89.3% | 0.0% | 0.0% | 0.0% |
+| Before fine-tuning | 73.6% | 20.0% | 48.8% | 28.4% |
+| After fine-tuning | 96.3% | 84.7% | 80.2% | 82.4% |
+
+These are the published run's results; training again may produce different values. The notebook saves run-specific scores and a before/after chart in its Kaggle working directory.
+
+## Run the training notebook on Kaggle
+
+1. Import [ai-lab-project.ipynb](ai-lab-project.ipynb) into Kaggle.
+2. Turn on internet access and select a GPU accelerator (the notebook recommends **GPU T4 x2**).
+3. To upload a newly trained model, create a Hugging Face access token with **Write** permission. Add it as a Kaggle secret named `HF_TOKEN`; never put the token in the notebook.
+4. Optionally set `QUICK_TEST = True` in Step 2 to check the workflow on a small sample. Those scores are not meaningful. Set it back to `False` for a full run.
 5. Run all cells from the top.
 
-The notebook creates two repositories in your Hugging Face account: `unfair-tos-qwen3-1.7b` and `unfair-tos-qwen3-1.7b-GGUF`. They are private unless you set `PRIVATE_REPO = False`.
+The notebook's default `PRIVATE_REPO = True` setting creates private Hugging Face repositories. Change it to `False` only if you intend to publish the trained full model and GGUF files publicly.
 
-To scan your own text, change `MY_TERMS` in Step 13. To use the model on your own computer, follow the last section of the notebook.
+## Limitations
 
-### Main settings
-
-| Setting | Default | Meaning |
-|---|---|---|
-| `QUICK_TEST` | `False` | Use very little data, only to check that the steps work |
-| `EPOCHS` | `2` | How many times the model reads the training data |
-| `BATCH_SIZE` | `8` | Sentences read together |
-| `LEARNING_RATE` | `2e-4` | How big each learning step is |
-| `UNFAIR_COPIES` | `3` | How often each unfair sentence is repeated, because they are rare |
-| `MAX_TOKENS` | `200` | Longer sentences are cut here |
-
-### If the GPU runs out of memory
-
-- **After a crash, restart the session** and run all cells from the top. A crashed run can keep the GPU memory full, and running one cell again does not free it. Step 5 checks for this and tells you.
-- If it still happens after a restart, set `BATCH_SIZE = 4`.
-
-## Dataset
-
-The project uses **UNFAIR-ToS**, the `unfair_tos` part of [LexGLUE](https://huggingface.co/datasets/coastalcph/lex_glue). It has sentences from the terms of 50 online services, marked by legal experts.
-
-| Part | Sentences (before cleaning) |
-|---|---|
-| Train | 5,532 |
-| Validation | 2,275 |
-| Test | 1,607 |
-
-## Results
-
-The final scores are not added yet. A full run saves them to `results.json`, draws a before and after chart in `before_after.png`, and puts the scores on the Hugging Face model page.
-
-## Limits
-
-- It works on English text only.
-- It reads one sentence at a time, so it can miss a rule that needs the sentences around it.
-- The data was marked using European Union consumer law. Other countries have different rules.
-- The GGUF files are compressed, so their answers can differ a little from the full model.
+- The model was trained on English sentences and may not work well in other languages.
+- It classifies sentences individually; surrounding clauses may change the meaning.
+- The dataset labels reflect the dataset's legal framework and annotations, not a legal assessment for every country.
+- Compressed GGUF model outputs may differ from the full-precision model.
 
 ## References
 
 - Lippi et al. (2019), [CLAUDETTE: an Automated Detector of Potentially Unfair Clauses in Online Terms of Service](https://arxiv.org/abs/1805.01217)
 - Chalkidis et al. (2022), [LexGLUE: A Benchmark Dataset for Legal Language Understanding in English](https://arxiv.org/abs/2110.00976)
 
-## License
+## Licenses
 
-The code in this repository uses the [MIT License](LICENSE). Qwen3-1.7B uses Apache 2.0. The dataset has its own terms, listed on its Hugging Face page.
+The code in this repository uses the [MIT License](LICENSE). The fine-tuned model is based on Qwen3, which uses Apache 2.0. The dataset is distributed under its own terms; see the dataset page.
